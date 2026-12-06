@@ -11,9 +11,12 @@ const Api = {
    */
   async getCities() {
     const res = await fetch(`${BASE_URL}/api/cities/`);
-    if (!res.ok) throw new Error(`Cities fetch failed: ${res.status}`);
+    if (!res.ok) throw new Error(`Nie udało się pobrać listy miast (HTTP ${res.status}).`);
     const data = await res.json();
-    return data.cities || [];
+    if (!Array.isArray(data.cities)) {
+      throw new Error('Serwer zwrócił nieprawidłową listę miast.');
+    }
+    return data.cities;
   },
 
   /**
@@ -33,7 +36,7 @@ const Api = {
     }
     if (!res.ok) {
       const err = await res.json();
-      throw new Error(err.detail || `API Error: ${res.status}`);
+      throw new Error(err.detail || `Błąd API (HTTP ${res.status}).`);
     }
     return res.json();
   },
@@ -45,7 +48,7 @@ const Api = {
     const params = new URLSearchParams({ city, market, price_type: priceType });
     const res = await fetch(`${BASE_URL}/api/prices/summary?${params}`);
     if (res.status === 404) return null;
-    if (!res.ok) throw new Error(`Summary fetch failed: ${res.status}`);
+    if (!res.ok) throw new Error(`Nie udało się pobrać podsumowania (HTTP ${res.status}).`);
     return res.json();
   },
 
@@ -57,7 +60,7 @@ const Api = {
     const res = await fetch(`${BASE_URL}/api/prices/compare?${params}`);
     if (!res.ok) {
       const err = await res.json();
-      throw new Error(err.detail || `Compare failed: ${res.status}`);
+      throw new Error(err.detail || `Nie udało się porównać miast (HTTP ${res.status}).`);
     }
     return res.json();
   },

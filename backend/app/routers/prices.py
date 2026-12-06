@@ -1,11 +1,11 @@
-"""
-API router for price data endpoints.
-"""
-
 from __future__ import annotations
 
-from typing import Optional
-from fastapi import APIRouter, HTTPException, Query, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from app.models.filters import ComparisonFilters, PriceFilters, SummaryFilters
+from app.models.price_record import PriceType
 
 router = APIRouter(prefix="/api/prices", tags=["prices"])
 
@@ -13,104 +13,86 @@ router = APIRouter(prefix="/api/prices", tags=["prices"])
 @router.get("/", summary="Get historical price records for a city")
 async def get_prices(
     request: Request,
-    city: str = Query(..., description="City slug, e.g. 'warszawa' or 'krakow'"),
-    market: Optional[str] = Query(None, description="'primary' or 'secondary'"),
-    price_type: Optional[str] = Query(None, description="'offer' or 'transaction'"),
-    year_from: Optional[int] = Query(None, description="Start year, e.g. 2018"),
-    year_to: Optional[int] = Query(None, description="End year, e.g. 2024"),
+    filters: Annotated[PriceFilters, Depends()],
 ):
-    """
-    Returns quarterly price records for a given city.
+    price_service = request.app.state.price_service
 
-    Optionally filter by market type (primary/secondary),
-    price type (offer/transaction), and year range.
-    """
-    parser = request.app.state.parser
+    if (
+        filters.year_from is not None
+        and filters.year_to is not None
+        and filters.year_from > filters.year_to
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="year_from must be less than or equal to year_to",
+        )
 
-    # Validate market and price_type
-    if market and market not in ("primary", "secondary"):
-        raise HTTPException(status_code=400, detail="market must be 'primary' or 'secondary'")
-    if price_type and price_type not in ("offer", "transaction"):
-        raise HTTPException(status_code=400, detail="price_type must be 'offer' or 'transaction'")
-
-    records = parser.get_prices(
-        city=city,
-        market=market,
-        price_type=price_type,
-        year_from=year_from,
-        year_to=year_to,
-    )
-
+    records = price_service.get_prices(filters)
     if not records:
         raise HTTPException(
             status_code=404,
-            detail=f"No data found for city='{city}' with given filters. "
-                   f"Try: /api/cities to see available cities.",
+            detail=f"No data found for city='{filters.city}' with given filters.",
         )
+    average_negotiation_percentages = (
+        price_service.get_average_negotiation_percentages(filters)
+    )
 
     return {
-        "city": city,
+        "city": filters.city,
         "filters": {
-            "market": market,
-            "price_type": price_type,
-            "year_from": year_from,
-            "year_to": year_to,
+            "market": filters.market,
+            "price_type": filters.price_type,
+            "year_from": filters.year_from,
+            "year_to": filters.year_to,
         },
         "count": len(records),
-        "records": [r.model_dump() for r in records],
+        "records": [
+            {
+                **record.model_dump(),
+                "average_negotiation_pct": (
+                    average_negotiation_percentages.get(
+                        (record.market, record.year, record.quarter)
+                    )
+                    if record.price_type == PriceType.TRANSACTION
+                    else None
+                ),
+            }
+            for record in records
+        ],
     }
 
 
 @router.get("/summary", summary="Get price summary / statistics for a city")
 async def get_price_summary(
     request: Request,
-    city: str = Query(..., description="City slug"),
-    market: str = Query("secondary", description="'primary' or 'secondary'"),
-    price_type: str = Query("transaction", description="'offer' or 'transaction'"),
+    filters: Annotated[SummaryFilters, Depends()],
 ):
-    """
-    Returns summary statistics: latest price, year-over-year change, min/max.
-    """
-    parser = request.app.state.parser
-    summary = parser.compute_summary(city=city, market=market, price_type=price_type)
-
-    if not summary:
+    price_service = request.app.state.price_service
+    summary = price_service.compute_summary(filters)
+    if summary is None:
         raise HTTPException(
             status_code=404,
-            detail=f"No data found for city='{city}'. Try /api/cities for valid cities.",
+            detail=f"No data found for city='{filters.city}'.",
         )
-
-    return summary
+    return summary.model_dump()
 
 
 @router.get("/compare", summary="Compare prices between two cities")
 async def compare_cities(
     request: Request,
-    city_a: str = Query(..., description="First city slug"),
-    city_b: str = Query(..., description="Second city slug"),
-    market: str = Query("secondary", description="'primary' or 'secondary'"),
-    price_type: str = Query("transaction", description="'offer' or 'transaction'"),
+    filters: Annotated[ComparisonFilters, Depends()],
 ):
-    """Compare latest prices between two cities."""
-    parser = request.app.state.parser
-    summary_a = parser.compute_summary(city=city_a, market=market, price_type=price_type)
-    summary_b = parser.compute_summary(city=city_b, market=market, price_type=price_type)
+    if filters.city_a.strip().casefold() == filters.city_b.strip().casefold():
+        raise HTTPException(
+            status_code=400,
+            detail="city_a and city_b must identify different cities",
+        )
 
-    if not summary_a:
-        raise HTTPException(status_code=404, detail=f"No data for city '{city_a}'")
-    if not summary_b:
-        raise HTTPException(status_code=404, detail=f"No data for city '{city_b}'")
-
-    diff = None
-    if summary_a.get("latest_price") and summary_b.get("latest_price"):
-        diff = round(summary_a["latest_price"] - summary_b["latest_price"], 2)
-        diff_pct = round((diff / summary_b["latest_price"]) * 100, 2)
-    else:
-        diff_pct = None
-
-    return {
-        "city_a": summary_a,
-        "city_b": summary_b,
-        "difference_pln": diff,
-        "difference_pct": diff_pct,
-    }
+    price_service = request.app.state.price_service
+    comparison = price_service.compare_cities(filters)
+    if comparison is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No data for cities '{filters.city_a}' or '{filters.city_b}'.",
+        )
+    return comparison.model_dump()

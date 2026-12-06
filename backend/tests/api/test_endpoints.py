@@ -1,41 +1,16 @@
-"""
-Integration tests for the FlatAnalyzer FastAPI endpoints.
-Uses pytest + TestClient (synchronous, no async needed).
-"""
-
 from __future__ import annotations
 
-import json
-import pytest
-from fastapi.testclient import TestClient
-from pathlib import Path
+from collections.abc import Iterator
 
+import pytest
 from app.main import create_app
-from app.services.data_parser import DataParser
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture
-def app_client(sample_dataset_path: Path) -> TestClient:
-    """
-    Build app with test dataset, bypass the lifespan startup
-    by directly setting state on the app.
-    """
-    app = create_app()
-
-    class _FakeCache:
-        async def initialize(self): pass
-        async def get(self, **_): return None
-        async def set(self, payload, **_): pass
-
-    # Use TestClient as context manager to trigger lifespan
-    # But we patch state before that since startup will override
-    parser = DataParser(dataset_path=sample_dataset_path)
-    parser.load()
-
-    # We need to override parser after startup; use a workaround:
+def app_client(sample_records) -> Iterator[TestClient]:
+    app = create_app(sample_records)
     with TestClient(app) as c:
-        app.state.parser = parser  # override after lifespan
-        app.state.cache = _FakeCache()
         yield c
 
 
@@ -92,10 +67,68 @@ class TestPricesEndpoint:
         for record in resp.json()["records"]:
             assert record["price_type"] == "transaction"
 
+    def test_prices_include_average_negotiation_percentage_only_for_transactions(
+        self,
+        app_client,
+    ):
+        resp = app_client.get(
+            "/api/prices/?city=warszawa&market=secondary&price_type=transaction"
+        )
+
+        assert resp.status_code == 200
+        records = resp.json()["records"]
+        record = next(
+            item
+            for item in records
+            if item["year"] == 2023 and item["quarter"] == 1
+        )
+        assert record["average_negotiation_pct"] == -8.63
+
+        offer_response = app_client.get(
+            "/api/prices/?city=warszawa&market=secondary&price_type=offer"
+        )
+        offer_record = next(
+            item
+            for item in offer_response.json()["records"]
+            if item["year"] == 2023 and item["quarter"] == 1
+        )
+        assert offer_record["average_negotiation_pct"] is None
+
+        primary_response = app_client.get(
+            "/api/prices/?city=warszawa&market=primary&price_type=offer"
+        )
+        primary_record = next(
+            item
+            for item in primary_response.json()["records"]
+            if item["year"] == 2023 and item["quarter"] == 1
+        )
+        assert primary_record["average_negotiation_pct"] is None
+
     @pytest.mark.parametrize("bad_market", ["wrong", "both", "123"])
-    def test_prices_invalid_market_returns_400(self, app_client, bad_market):
+    def test_prices_invalid_market_returns_422(self, app_client, bad_market):
         resp = app_client.get(f"/api/prices/?city=warszawa&market={bad_market}")
+        assert resp.status_code == 422
+
+    def test_prices_rejects_reversed_year_range(self, app_client):
+        resp = app_client.get(
+            "/api/prices/?city=warszawa&year_from=2024&year_to=2023"
+        )
+
         assert resp.status_code == 400
+
+    def test_summary_rejects_invalid_price_type(self, app_client):
+        resp = app_client.get(
+            "/api/prices/summary?city=warszawa&price_type=invalid"
+        )
+
+        assert resp.status_code == 422
+
+    def test_compare_rejects_invalid_market(self, app_client):
+        resp = app_client.get(
+            "/api/prices/compare?city_a=warszawa&city_b=krakow&market=invalid"
+        )
+
+        assert resp.status_code == 422
 
     def test_prices_filter_by_year(self, app_client):
         resp = app_client.get("/api/prices/?city=warszawa&year_from=2023&year_to=2023")
@@ -141,3 +174,10 @@ class TestCompareEndpoint:
             "/api/prices/compare?city_a=warszawa&city_b=nieznanemiasto&market=secondary&price_type=transaction"
         )
         assert resp.status_code == 404
+
+    def test_compare_rejects_the_same_city(self, app_client):
+        resp = app_client.get(
+            "/api/prices/compare?city_a=warszawa&city_b=WARSZAWA"
+        )
+
+        assert resp.status_code == 400

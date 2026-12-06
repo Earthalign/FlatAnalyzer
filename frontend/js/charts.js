@@ -61,35 +61,42 @@ const Charts = (() => {
   };
 
   /**
-   * Build datasets from records, grouped by market+price_type.
+   * Group observations by market and price type.
    */
   function buildDatasets(records) {
-    const groups = {};
-    records.forEach((r) => {
-      const key = `${r.market}__${r.price_type}`;
-      if (!groups[key]) groups[key] = { market: r.market, type: r.price_type, points: {} };
-      const label = `${r.year} Q${r.quarter}`;
-      groups[key].points[label] = r.price_per_sqm;
+    const groups = new Map();
+    const periods = new Map();
+
+    records.forEach((record) => {
+      const series = `${record.market}:${record.price_type}`;
+      const period = record.year * 4 + record.quarter;
+      const periodLabel = `${['I', 'II', 'III', 'IV'][record.quarter - 1]} kw. ${record.year}`;
+
+      if (!groups.has(series)) {
+        groups.set(series, {
+          market: record.market,
+          priceType: record.price_type,
+          points: new Map(),
+        });
+      }
+      groups.get(series).points.set(period, record.price_per_sqm);
+      periods.set(period, periodLabel);
     });
 
-    // Collect all unique period labels sorted
-    const allPeriods = [...new Set(
-      records.map((r) => `${r.year} Q${r.quarter}`)
-    )].sort((a, b) => {
-      const [ya, qa] = a.split(' Q').map(Number);
-      const [yb, qb] = b.split(' Q').map(Number);
-      return ya !== yb ? ya - yb : qa - qb;
-    });
+    const orderedPeriods = [...periods.entries()]
+      .sort(([first], [second]) => first - second);
+    const datasets = [...groups.values()].map((group) => {
+      const colorKey = group.priceType === 'offer'
+        ? 'offer'
+        : group.market === 'primary' ? 'primary' : 'secondary';
+      const marketLabel = group.market === 'primary' ? 'rynek pierwotny' : 'rynek wtórny';
+      const priceTypeLabel = group.priceType === 'offer'
+        ? 'cena ofertowa'
+        : 'cena transakcyjna';
 
-    const datasets = Object.values(groups).map((g) => {
-      const colorKey = g.type === 'offer' ? 'offer' : g.market === 'primary' ? 'primary' : 'secondary';
-      const labelParts = [
-        g.market === 'primary' ? 'Primary' : 'Secondary',
-        g.type === 'offer' ? 'offer' : 'transaction',
-      ];
       return {
-        label: labelParts.join(' · '),
-        data: allPeriods.map((p) => g.points[p] ?? null),
+        label: `${marketLabel} · ${priceTypeLabel}`,
+        data: orderedPeriods.map(([period]) => group.points.get(period) ?? null),
         borderColor: COLORS[colorKey],
         backgroundColor: COLORS[colorKey + 'Fill'],
         fill: _currentType === 'line',
@@ -98,7 +105,10 @@ const Charts = (() => {
       };
     });
 
-    return { labels: allPeriods, datasets };
+    return {
+      labels: orderedPeriods.map(([, label]) => label),
+      datasets,
+    };
   }
 
   /** Render or update the chart. */
@@ -126,9 +136,6 @@ const Charts = (() => {
 
     // Update legend
     const legendEl = document.getElementById('chartLegend');
-    const legColors = [
-      COLORS.primary, COLORS.secondary, COLORS.offer, COLORS.transaction
-    ];
     legendEl.innerHTML = datasets.map((ds, i) => `
       <div class="legend-item">
         <div class="legend-dot" style="background:${ds.borderColor}"></div>

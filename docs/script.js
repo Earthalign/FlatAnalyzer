@@ -1,15 +1,15 @@
 // ====================================================
-// EMBEDDED STATIC DATA (NBP dataset subset for demo)
+// Embedded demonstration data; this version does not fetch live updates.
 // ====================================================
 const STATIC_CITIES = [
-  { slug: 'warszawa', display: 'Warszawa' }, { slug: 'krakow', display: 'Krakow' },
-  { slug: 'wroclaw', display: 'Wroclaw' }, { slug: 'gdansk', display: 'Gdansk' },
-  { slug: 'poznan', display: 'Poznan' }, { slug: 'lodz', display: 'Lodz' },
+  { slug: 'warszawa', display: 'Warszawa' }, { slug: 'krakow', display: 'Kraków' },
+  { slug: 'wroclaw', display: 'Wrocław' }, { slug: 'gdansk', display: 'Gdańsk' },
+  { slug: 'poznan', display: 'Poznań' }, { slug: 'lodz', display: 'Łódź' },
   { slug: 'katowice', display: 'Katowice' }, { slug: 'lublin', display: 'Lublin' },
-  { slug: 'szczecin', display: 'Szczecin' }, { slug: 'bialystok', display: 'Bialystok' },
-  { slug: 'rzeszow', display: 'Rzeszow' }, { slug: 'bydgoszcz', display: 'Bydgoszcz' },
+  { slug: 'szczecin', display: 'Szczecin' }, { slug: 'bialystok', display: 'Białystok' },
+  { slug: 'rzeszow', display: 'Rzeszów' }, { slug: 'bydgoszcz', display: 'Bydgoszcz' },
   { slug: 'gdynia', display: 'Gdynia' }, { slug: 'olsztyn', display: 'Olsztyn' },
-  { slug: 'oborniki-slaskie', display: 'Oborniki Slaskie' }
+  { slug: 'oborniki-slaskie', display: 'Oborniki Śląskie' }
 ];
 
 // Compact dataset: [city, city_display, year, quarter, market, price_type, price_per_sqm]
@@ -142,46 +142,70 @@ const RAW = [
   ['oborniki-slaskie', 'Oborniki Slaskie', 2025, 1, 'primary', 'transaction', 10800]
 ];
 
+function getAverageNegotiationPercentages(records) {
+  const pricesByPeriod = new Map();
+
+  for (const record of records) {
+    const periodKey = `${record[4]}:${record[2]}:${record[3]}`;
+    const prices = pricesByPeriod.get(periodKey) || {};
+    prices[record[5]] = record[6];
+    pricesByPeriod.set(periodKey, prices);
+  }
+
+  return new Map(
+    [...pricesByPeriod].flatMap(([periodKey, prices]) => {
+      if (prices.offer == null || prices.transaction == null) return [];
+      const percentage =
+        (prices.transaction - prices.offer) / prices.offer * 100;
+      return [[periodKey, Math.round(percentage * 100) / 100]];
+    }),
+  );
+}
+
 // ====================================================
 // STATIC API (mirrors FastAPI responses)
 // ====================================================
 const StaticApi = {
   getCities() { return STATIC_CITIES; },
   getPrices(city, opts = {}) {
-    let recs = RAW.filter(r => r[0] === city);
+    const cityRecords = RAW.filter(r => r[0] === city);
+    const percentages = getAverageNegotiationPercentages(cityRecords);
+    let recs = cityRecords;
     if (opts.market) recs = recs.filter(r => r[4] === opts.market);
     if (opts.price_type) recs = recs.filter(r => r[5] === opts.price_type);
     if (opts.year_from) recs = recs.filter(r => r[2] >= +opts.year_from);
     if (opts.year_to) recs = recs.filter(r => r[2] <= +opts.year_to);
     const records = recs.sort((a, b) => a[2] - b[2] || a[3] - b[3]).map(r => ({
-      city: r[0], city_display: r[1], year: r[2], quarter: r[3], market: r[4], price_type: r[5], price_per_sqm: r[6]
+      city: r[0], city_display: r[1], year: r[2], quarter: r[3], market: r[4], price_type: r[5], price_per_sqm: r[6],
+      average_negotiation_pct: r[5] === 'transaction'
+        ? percentages.get(`${r[4]}:${r[2]}:${r[3]}`) ?? null
+        : null,
     }));
-    if (!records.length) throw { notFound: true, message: `No data for city '${city}' with given filters.` };
+    if (!records.length) {
+      const error = new Error('Nie znaleziono danych dla wybranego miasta i filtrów.');
+      error.name = 'NotFoundError';
+      throw error;
+    }
     return { records };
   },
   getSummary(city, market = 'secondary', priceType = 'transaction') {
-    let recs = RAW.filter(r => r[0] === city && r[4] === market);
-    // If specific priceType requested but not found, try to find ANY for that city/market
-    if (priceType && !recs.find(r => r[5] === priceType)) {
-      const availableTypes = [...new Set(recs.map(r => r[5]))];
-      if (availableTypes.length > 0) priceType = availableTypes[0];
-    }
-    recs = recs.filter(r => r[5] === priceType);
+    const recs = RAW.filter(
+      r => r[0] === city && r[4] === market && r[5] === priceType
+    );
 
     if (!recs.length) return null;
-    recs = recs.sort((a, b) => a[2] - b[2] || a[3] - b[3]);
+    recs.sort((a, b) => a[2] - b[2] || a[3] - b[3]);
     const prices = recs.map(r => r[6]);
     const latest = recs[recs.length - 1];
-    const prev = recs.filter(r => r[2] === latest[2] - 1);
-    const curr = recs.filter(r => r[2] === latest[2]);
-    let yoy = null;
-    if (curr.length && prev.length) {
-      const avgC = curr.reduce((s, r) => s + r[6], 0) / curr.length;
-      const avgP = prev.reduce((s, r) => s + r[6], 0) / prev.length;
-      yoy = Math.round((avgC - avgP) / avgP * 1000) / 10;
-    }
+    const previousYearRecord = recs.find(
+      r => r[2] === latest[2] - 1 && r[3] === latest[3]
+    );
+    const yoy = previousYearRecord
+      ? Math.round((latest[6] - previousYearRecord[6]) / previousYearRecord[6] * 10000) / 100
+      : null;
+    const cityDisplay = STATIC_CITIES.find(item => item.slug === city)?.display || latest[1];
     return {
-      city, city_display: latest[1], market, price_type: priceType,
+      city, city_display: cityDisplay, market, price_type: priceType,
       latest_price: latest[6], latest_year: latest[2], latest_quarter: latest[3],
       min_price: Math.min(...prices), max_price: Math.max(...prices),
       price_change_yoy: yoy, records_count: recs.length,
@@ -230,7 +254,7 @@ function buildChart(records, type) {
   const datasets = Object.values(groups).map(g => {
     const ck = g.type === 'offer' ? 'offer' : g.market === 'primary' ? 'primary' : 'secondary';
     return {
-      label: `${g.market === 'primary' ? 'Primary' : 'Secondary'} · ${g.type === 'offer' ? 'offer' : 'transaction'}`,
+      label: `${g.market === 'primary' ? 'Rynek pierwotny' : 'Rynek wtórny'} · ${g.type === 'offer' ? 'cena ofertowa' : 'cena transakcyjna'}`,
       data: allP.map(p => g.pts[p] ?? null),
       borderColor: CHART_COLORS[ck], backgroundColor: CHART_COLORS[ck + 'Fill'],
       fill: type === 'line', spanGaps: true, borderRadius: 4
@@ -268,6 +292,7 @@ function switchChartType(type, btn) {
 // ====================================================
 const state = { market: 'secondary', price_type: '', year_from: '', year_to: '' };
 let currentCity = null, currentRecords = [], currentSummary = null;
+let searchRequestId = 0;
 
 document.addEventListener('DOMContentLoaded', () => {
   populateYears();
@@ -292,7 +317,7 @@ function goHome() {
 }
 
 function populateYears() {
-  const opts = `<option value="">All</option>` +
+  const opts = `<option value="">Wszystkie lata</option>` +
     Array.from({ length: 11 }, (_, i) => 2015 + i).map(y => `<option value="${y}">${y}</option>`).join('');
   document.getElementById('yearFrom').innerHTML = opts;
   document.getElementById('yearTo').innerHTML = opts;
@@ -307,9 +332,11 @@ function setupInput() {
   const inp = document.getElementById('cityInput');
   const list = document.getElementById('autocompleteList');
   inp.addEventListener('input', () => {
-    const q = inp.value.trim().toLowerCase();
+    const q = normalizeCityName(inp.value);
     if (!q) { list.classList.remove('open'); return; }
-    const m = STATIC_CITIES.filter(c => c.display.toLowerCase().includes(q) || c.slug.includes(q));
+    const m = STATIC_CITIES.filter(c =>
+      normalizeCityName(c.display).includes(q) || normalizeCityName(c.slug).includes(q)
+    );
     if (!m.length) { list.classList.remove('open'); return; }
     list.innerHTML = m.slice(0, 7).map(c => `<div class="autocomplete-item" onclick="quickSearch('${c.slug}','${c.display}')"><i class="fas fa-map-marker-alt" style="color:var(--accent-light);font-size:0.75rem"></i>${c.display}</div>`).join('');
     list.classList.add('open');
@@ -322,6 +349,10 @@ function quickSearch(slug, display) {
   document.getElementById('autocompleteList').classList.remove('open');
   currentCity = slug; doSearch();
 }
+function normalizeCityName(value) {
+  return value.trim().toLocaleLowerCase('pl-PL')
+    .replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
 function setFilter(name, val, btn) {
   state[name] = val;
   document.querySelectorAll(`[data-filter="${name}"]`).forEach(b => b.classList.remove('active'));
@@ -329,79 +360,203 @@ function setFilter(name, val, btn) {
   if (currentCity) doSearch();
 }
 function doSearch() {
+  const requestId = ++searchRequestId;
   const inp = document.getElementById('cityInput').value.trim();
-  if (!inp && !currentCity) { showToast('Enter city name!', 'error'); return; }
-  if (!currentCity) {
-    const m = STATIC_CITIES.find(c => c.display.toLowerCase() === inp.toLowerCase() || c.slug === inp.toLowerCase())
-      || STATIC_CITIES.find(c => c.display.toLowerCase().includes(inp.toLowerCase()) || c.slug.includes(inp.toLowerCase()));
-    if (m) { currentCity = m.slug; document.getElementById('cityInput').value = m.display; }
-    else { currentCity = inp.toLowerCase().replace(/\s+/g, '-'); }
+  if (!inp) {
+    showError('Wybierz miasto', 'Wpisz nazwę miasta lub wybierz je z listy.');
+    return;
   }
-  showLoading(inp || currentCity);
+  if (
+    state.year_from &&
+    state.year_to &&
+    Number(state.year_from) > Number(state.year_to)
+  ) {
+    showError(
+      'Nieprawidłowy zakres lat',
+      'Rok początkowy nie może być późniejszy niż rok końcowy.',
+    );
+    return;
+  }
+
+  const query = normalizeCityName(inp);
+  const city = STATIC_CITIES.find(c =>
+    normalizeCityName(c.display) === query || normalizeCityName(c.slug) === query
+  ) || STATIC_CITIES.find(c =>
+    normalizeCityName(c.display).includes(query) || normalizeCityName(c.slug).includes(query)
+  );
+  currentCity = city ? city.slug : query.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const cityDisplay = city ? city.display : inp;
+  document.getElementById('cityInput').value = cityDisplay;
+
+  showLoading(cityDisplay);
   setTimeout(() => {
+    if (requestId !== searchRequestId) return;
     try {
-      const priceData = StaticApi.getPrices(currentCity, { market: state.market || undefined, price_type: state.price_type || undefined, year_from: state.year_from || undefined, year_to: state.year_to || undefined });
-      const summary = StaticApi.getSummary(currentCity, state.market || 'secondary', state.price_type || 'transaction');
-      currentRecords = priceData.records; currentSummary = summary;
-      renderResults(priceData.records, summary, inp || currentCity);
-      showToast(`Loaded ${priceData.records.length} records`, 'success');
-    } catch (e) {
-      if (e.notFound) showError('No data for this city', e.message);
-      else showError('Error', 'Unexpected error: ' + e.message);
+      const priceData = StaticApi.getPrices(currentCity, {
+        market: state.market || undefined,
+        price_type: state.price_type || undefined,
+        year_from: state.year_from || undefined,
+        year_to: state.year_to || undefined,
+      });
+      const summary = StaticApi.getSummary(
+        currentCity,
+        state.market || 'secondary',
+        state.price_type || 'transaction',
+      );
+      currentRecords = priceData.records;
+      currentSummary = summary;
+      renderResults(priceData.records, summary, cityDisplay);
+      showToast(`Wczytano ${formatRecordCount(priceData.records.length)}.`, 'success');
+    } catch (error) {
+      if (requestId !== searchRequestId) return;
+      console.error('Nie udało się wczytać danych demonstracyjnych:', error);
+      if (error.name === 'NotFoundError') {
+        showError('Brak danych', error.message);
+      } else {
+        showError('Błąd', 'Nie udało się wczytać danych demonstracyjnych.');
+      }
     }
   }, 300);
+}
+function marketLabel(market) {
+  if (market === 'primary') return 'rynek pierwotny';
+  if (market === 'secondary') return 'rynek wtórny';
+  return 'rynek pierwotny i wtórny';
+}
+function priceTypeLabel(priceType) {
+  if (priceType === 'offer') return 'cena ofertowa';
+  if (priceType === 'transaction') return 'cena transakcyjna';
+  return 'ceny ofertowe i transakcyjne';
+}
+function formatQuarter(year, quarter) {
+  return `${['I', 'II', 'III', 'IV'][quarter - 1]} kw. ${year}`;
+}
+function formatRecordCount(count) {
+  const plural = new Intl.PluralRules('pl').select(count);
+  const phrase = {
+    one: 'rekord kwartalny',
+    few: 'rekordy kwartalne',
+    many: 'rekordów kwartalnych',
+    other: 'rekordu kwartalnego',
+  }[plural];
+  return `${count} ${phrase}`;
 }
 function renderResults(records, summary, cityDisplay) {
   setState('results');
   const city = summary ? summary.city_display : cityDisplay;
-  document.getElementById('resultsCityLabel').textContent = `📍 ${city} — ${records.length} records`;
+  document.getElementById('resultsCityLabel').textContent =
+    `📍 ${city} — ${formatRecordCount(records.length)}`;
   renderStats(summary);
-  document.getElementById('chartTitle').textContent = `Price trend – ${city}`;
-  document.getElementById('chartSubtitle').textContent = `${state.market === 'primary' ? 'Primary market' : state.market === 'secondary' ? 'Secondary market' : 'Both markets'} · PLN/m²`;
+  document.getElementById('chartTitle').textContent = `Ceny mieszkań — ${city}`;
+  document.getElementById('chartSubtitle').textContent =
+    `${marketDescription(records)} · ${priceTypeDescription(records)} · PLN/m²`;
   renderChart(records, city);
   renderTable(records);
-  document.getElementById('tableSubtitle').textContent = `${records.length} records · PLN/m²`;
+  document.getElementById('tableSubtitle').textContent =
+    `${formatRecordCount(records.length)} · PLN/m²`;
   setTimeout(() => {
-    ['statsGrid', 'chartSection', 'tableSection'].forEach(id => document.getElementById(id).classList.add('visible'));
+    ['statsGrid', 'chartSection', 'tableSection'].forEach(id =>
+      document.getElementById(id).classList.add('visible')
+    );
   }, 50);
 }
-function renderStats(s) {
-  if (!s) { ['statLatest', 'statYoy', 'statMin', 'statMax'].forEach(id => { document.getElementById(id).textContent = '–'; }); return; }
-  document.getElementById('statLatest').textContent = `${fmtPLN(s.latest_price)} PLN`;
-  document.getElementById('statLatestPeriod').textContent = `${s.latest_year} Q${s.latest_quarter} · ${s.market === 'primary' ? 'primary' : 'secondary'}`;
-  const yoy = s.price_change_yoy;
-  document.getElementById('statYoy').textContent = yoy != null ? `${yoy > 0 ? '+' : ''}${yoy}%` : '–';
-  const badgeEl = document.getElementById('statYoyBadge');
-  if (yoy != null) { const cls = yoy > 0 ? 'up' : yoy < 0 ? 'down' : 'flat'; badgeEl.innerHTML = `<span class="stat-badge ${cls}">${yoy > 0 ? '▲' : '▼'} ${yoy > 0 ? 'increase' : 'decrease'} YoY</span>`; }
-  else badgeEl.innerHTML = '';
-  document.getElementById('statMin').textContent = `${fmtPLN(s.min_price)} PLN`;
-  document.getElementById('statMax').textContent = `${fmtPLN(s.max_price)} PLN`;
+function marketDescription(records) {
+  const markets = new Set(records.map(record => record.market));
+  if (markets.size > 1) return 'rynek pierwotny i wtórny';
+  return marketLabel(records[0]?.market);
+}
+function priceTypeDescription(records) {
+  const priceTypes = new Set(records.map(record => record.price_type));
+  if (priceTypes.size > 1) return 'ceny ofertowe i transakcyjne';
+  return priceTypeLabel(records[0]?.price_type);
+}
+function renderStats(summary) {
+  if (!summary) {
+    ['statLatest', 'statYoy', 'statMin', 'statMax'].forEach(id => {
+      document.getElementById(id).textContent = '–';
+    });
+    document.getElementById('statLatestPeriod').textContent = '';
+    document.getElementById('statYoyBadge').textContent = '';
+    return;
+  }
+  document.getElementById('statLatest').textContent = `${fmtPLN(summary.latest_price)} PLN`;
+  document.getElementById('statLatestPeriod').textContent =
+    `${formatQuarter(summary.latest_year, summary.latest_quarter)} · ` +
+    `${marketLabel(summary.market)} · ${priceTypeLabel(summary.price_type)}`;
+  const change = summary.price_change_yoy;
+  document.getElementById('statYoy').textContent =
+    change == null ? '–' : `${change > 0 ? '+' : ''}${change}%`;
+  const badge = document.getElementById('statYoyBadge');
+  if (change == null) {
+    badge.textContent = '';
+  } else {
+    const direction = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
+    const icon = change > 0 ? '▲' : change < 0 ? '▼' : '→';
+    const label = change > 0 ? 'wzrost r/r' : change < 0 ? 'spadek r/r' : 'bez zmian r/r';
+    badge.innerHTML = `<span class="stat-badge ${direction}">${icon} ${label}</span>`;
+  }
+  document.getElementById('statMin').textContent = `${fmtPLN(summary.min_price)} PLN`;
+  document.getElementById('statMax').textContent = `${fmtPLN(summary.max_price)} PLN`;
 }
 function renderTable(records) {
-  const withChange = records.map((r, i) => {
-    const prev = records.slice(0, i).reverse().find(p => p.market === r.market && p.price_type === r.price_type && ((r.year === p.year && r.quarter === p.quarter + 1) || (r.year === p.year + 1 && r.quarter === 1 && p.quarter === 4)));
-    const chg = prev ? ((r.price_per_sqm - prev.price_per_sqm) / prev.price_per_sqm * 100) : null;
-    return { ...r, qoq: chg };
+  const previousBySeries = new Map();
+  const rows = records.map(record => {
+    const key = `${record.market}:${record.price_type}`;
+    const period = record.year * 4 + record.quarter;
+    const previous = previousBySeries.get(key);
+    const change = previous?.period === period - 1 && previous.price > 0
+      ? ((record.price_per_sqm - previous.price) / previous.price) * 100
+      : null;
+    previousBySeries.set(key, { period, price: record.price_per_sqm });
+    return { ...record, change };
   });
-  document.getElementById('tableBody').innerHTML = [...withChange].reverse().map(r => {
-    const chgHtml = r.qoq != null ? `<span style="color:${r.qoq >= 0 ? 'var(--success)' : 'var(--danger)'};font-weight:600">${r.qoq >= 0 ? '▲' : '▼'} ${Math.abs(r.qoq).toFixed(1)}%</span>` : `<span style="color:var(--text-muted)">–</span>`;
-    return `<tr><td>${r.year}</td><td>Q${r.quarter}</td><td><span class="badge-market ${r.market}">${r.market === 'primary' ? 'Primary' : 'Secondary'}</span></td><td><span class="badge-market badge-type ${r.price_type}">${r.price_type === 'offer' ? 'Offer' : 'Transaction'}</span></td><td class="mono">${fmtPLN(r.price_per_sqm)}</td><td>${chgHtml}</td></tr>`;
+  document.getElementById('tableBody').innerHTML = rows.reverse().map(record => {
+    const averageNegotiation =
+      record.average_negotiation_pct == null
+        ? '<span class="text-muted">–</span>'
+        : `${record.average_negotiation_pct > 0 ? '+' : ''}` +
+          `${record.average_negotiation_pct.toFixed(2)}%`;
+    const changeLabel = record.change == null
+      ? '<span class="text-muted">–</span>'
+      : `<span class="${record.change >= 0 ? 'text-success' : 'text-danger'}">` +
+        `${record.change >= 0 ? '▲' : '▼'} ${Math.abs(record.change).toFixed(1)}%</span>`;
+    const quarter = `${['I', 'II', 'III', 'IV'][record.quarter - 1]} kw.`;
+    return `<tr><td>${record.year}</td><td>${quarter}</td><td><span class="badge-market ${record.market}">${marketLabel(record.market)}</span></td><td><span class="badge-market badge-type ${record.price_type}">${priceTypeLabel(record.price_type)}</span></td><td class="mono">${fmtPLN(record.price_per_sqm)}</td><td>${averageNegotiation}</td><td>${changeLabel}</td></tr>`;
   }).join('');
 }
 function fmtPLN(v) { if (v == null) return '–'; return Math.round(v).toLocaleString('pl-PL'); }
-function setState(s) {
-  ['initialState', 'loadingState', 'errorState', 'resultsState'].forEach(id => {
-    const el = document.getElementById(id); if (el) el.style.display = 'none';
-    if (el) el instanceof HTMLElement && ['statsGrid', 'chartSection', 'tableSection'].includes(id) && el.classList.remove('visible');
+function setState(name) {
+  const states = {
+    initial: 'initialState',
+    loading: 'loadingState',
+    error: 'errorState',
+    results: 'resultsState',
+  };
+  Object.values(states).forEach(id => {
+    document.getElementById(id).style.display = 'none';
   });
-  document.getElementById({ initial: 'initialState', loading: 'loadingState', error: 'errorState', results: 'resultsState' }[s]).style.display = 'block';
-  if (s === 'results') ['statsGrid', 'chartSection', 'tableSection'].forEach(id => document.getElementById(id).classList.remove('visible'));
+  document.getElementById(states[name]).style.display = 'block';
+  if (name === 'results') {
+    ['statsGrid', 'chartSection', 'tableSection']
+      .forEach(id => document.getElementById(id).classList.remove('visible'));
+  }
 }
-function showLoading(c) { setState('loading'); document.getElementById('loadingCity').textContent = `Analyzing data for: ${c}`; }
-function showError(t, m) { setState('error'); document.getElementById('errorTitle').textContent = t; document.getElementById('errorMsg').textContent = m; }
+function showLoading(city) {
+  setState('loading');
+  document.getElementById('loadingCity').textContent = `Wczytywanie danych dla: ${city}`;
+}
+function showError(title, message) {
+  setState('error');
+  document.getElementById('errorTitle').textContent = title;
+  document.getElementById('errorMsg').textContent = message;
+}
 let _tt = null;
-function showToast(msg, type = 'info') {
+function showToast(message, type = 'info') {
   const el = document.getElementById('toast');
-  el.className = `${type} show`; el.innerHTML = `<span>${{ success: '✓', error: '✕', info: 'ℹ' }[type] || 'ℹ'}</span> ${msg}`;
-  if (_tt) clearTimeout(_tt); _tt = setTimeout(() => el.classList.remove('show'), 3200);
+  const icon = document.createElement('span');
+  icon.textContent = { success: '✓', error: '✕', info: 'ℹ' }[type] || 'ℹ';
+  el.className = `${type} show`;
+  el.replaceChildren(icon, document.createTextNode(` ${message}`));
+  if (_tt) clearTimeout(_tt);
+  _tt = setTimeout(() => el.classList.remove('show'), 3200);
 }

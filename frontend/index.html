@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FlatAnalyzer – Flat Prices in Poland | NBP Data</title>
-  <meta name="description" content="Browse current and historical real estate prices in Poland by city. NBP data – offer and transaction prices, primary and secondary market." />
+  <title>FlatAnalyzer – ceny mieszkań w Polsce | dane NBP</title>
+  <meta name="description" content="Sprawdzaj kwartalne ceny ofertowe i transakcyjne mieszkań na rynku pierwotnym i wtórnym w polskich miastach." />
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -665,6 +665,10 @@
     .badge-market.secondary  { background: rgba(34,211,238,0.1);   color: var(--accent-2); }
     .badge-type.offer        { background: rgba(245,158,11,0.12);  color: var(--accent-3); }
     .badge-type.transaction  { background: rgba(16,185,129,0.12);  color: var(--success); }
+    .empty-table { text-align: center; color: var(--text-muted); padding: 30px !important; }
+    .text-muted { color: var(--text-muted); }
+    .text-success { color: var(--success); font-weight: 600; }
+    .text-danger { color: var(--danger); font-weight: 600; }
 
     /* =========================================================
        COMPARE SECTION
@@ -753,6 +757,7 @@
       color: var(--text-primary);
       font-variant-numeric: tabular-nums;
     }
+    .compare-price-unit { font-size: 1rem; font-weight: 500; }
     .compare-city-sub {
       font-size: 0.75rem;
       color: var(--text-muted);
@@ -776,6 +781,8 @@
     }
     .compare-diff-value.pos { color: var(--success); }
     .compare-diff-value.neg { color: var(--danger); }
+    .compare-diff-caption { font-size: 0.75rem; color: var(--text-muted); }
+    .compare-change { margin-top: 8px; display: inline-flex; }
 
     /* =========================================================
        EMPTY / LOADING / ERROR STATES
@@ -920,13 +927,13 @@
     <a class="nav-brand" href="/">
       <div class="brand-icon">🏠</div>
       FlatAnalyzer
-      <span class="nav-badge">NBP Data</span>
+      <span class="nav-badge">Dane NBP</span>
     </a>
     <div class="nav-links">
-      <a class="nav-link active" href="/">Analyzer</a>
-      <a class="nav-link" href="/api/docs" target="_blank">API Docs</a>
-      <a class="nav-link" href="https://www.nbp.pl/statystyka-i-sprawozdawczosc/ceny-nieruchomosci/" target="_blank">Source: NBP</a>
-      <a class="btn-api" href="/api/docs" target="_blank"><i class="fas fa-code"></i> REST API</a>
+      <a class="nav-link active" href="/">Analiza cen</a>
+      <a class="nav-link" href="/api/docs" target="_blank" rel="noopener noreferrer">Dokumentacja API</a>
+      <a class="nav-link" href="https://nbp.pl/publikacje/cykliczne-materialy-analityczne-nbp/rynek-nieruchomosci/informacja-kwartalna/" target="_blank" rel="noopener noreferrer">Źródło danych: NBP</a>
+      <a class="btn-api" href="/api/docs" target="_blank" rel="noopener noreferrer"><i class="fas fa-code"></i> REST API</a>
     </div>
   </nav>
 
@@ -934,10 +941,10 @@
   <header class="hero">
     <div class="hero-eyebrow">
       <span class="dot"></span>
-      NBP Data · Quarterly update
+      Dane NBP · aktualizacja kwartalna
     </div>
-    <h1>Flat Prices<br/>in Poland</h1>
-    <p class="hero-sub">Browse historical and current real estate prices in Polish cities. NBP data — primary and secondary market, offer and transaction prices.</p>
+    <h1>Ceny mieszkań<br/>w Polsce</h1>
+    <p class="hero-sub">Sprawdzaj kwartalne ceny ofertowe i transakcyjne mieszkań na rynku pierwotnym i wtórnym. Dane pochodzą z bazy BaRN Narodowego Banku Polskiego.</p>
   </header>
 
   <!-- Search Panel -->
@@ -949,38 +956,38 @@
           <input
             type="text"
             id="cityInput"
-            placeholder="Enter city, e.g. Warsaw, Krakow, Gdansk..."
+            placeholder="Wpisz miasto, np. Wrocław, Kraków lub Gdańsk"
             autocomplete="off"
             spellcheck="false"
           />
           <div class="autocomplete-list" id="autocompleteList"></div>
         </div>
         <button id="searchBtn" onclick="doSearch()">
-          <i class="fas fa-chart-line"></i> Analyze
+          <i class="fas fa-chart-line"></i> Analizuj
         </button>
       </div>
       <div class="filters-row">
-        <span class="filter-label">Market:</span>
+        <span class="filter-label">Rynek:</span>
         <div class="filter-group">
-          <button class="filter-btn active" data-filter="market" data-value="secondary" onclick="setFilter('market', 'secondary', this)">Secondary</button>
-          <button class="filter-btn" data-filter="market" data-value="primary" onclick="setFilter('market', 'primary', this)">Primary</button>
-          <button class="filter-btn" data-filter="market" data-value="" onclick="setFilter('market', '', this)">Both</button>
+          <button class="filter-btn active" data-filter="market" data-value="secondary" onclick="setFilter('market', 'secondary', this)">Wtórny</button>
+          <button class="filter-btn" data-filter="market" data-value="primary" onclick="setFilter('market', 'primary', this)">Pierwotny</button>
+          <button class="filter-btn" data-filter="market" data-value="" onclick="setFilter('market', '', this)">Oba rynki</button>
         </div>
         <div class="filter-sep"></div>
-        <span class="filter-label">Price:</span>
+        <span class="filter-label">Rodzaj ceny:</span>
         <div class="filter-group">
-          <button class="filter-btn" data-filter="price_type" data-value="transaction" onclick="setFilter('price_type', 'transaction', this)">Transaction</button>
-          <button class="filter-btn" data-filter="price_type" data-value="offer" onclick="setFilter('price_type', 'offer', this)">Offer</button>
-          <button class="filter-btn active" data-filter="price_type" data-value="" onclick="setFilter('price_type', '', this)">Both (Compare)</button>
+          <button class="filter-btn" data-filter="price_type" data-value="transaction" onclick="setFilter('price_type', 'transaction', this)">Transakcyjna</button>
+          <button class="filter-btn" data-filter="price_type" data-value="offer" onclick="setFilter('price_type', 'offer', this)">Ofertowa</button>
+          <button class="filter-btn active" data-filter="price_type" data-value="" onclick="setFilter('price_type', '', this)">Oba rodzaje</button>
         </div>
         <div class="year-range">
-          <span class="filter-label">From:</span>
+          <span class="filter-label">Od roku:</span>
           <select class="year-select" id="yearFrom">
-            <option value="">2015</option>
+            <option value="">Wszystkie lata</option>
           </select>
-          <span class="filter-label">To:</span>
+          <span class="filter-label">Do roku:</span>
           <select class="year-select" id="yearTo">
-            <option value="">2025</option>
+            <option value="">Wszystkie lata</option>
           </select>
         </div>
       </div>
@@ -993,29 +1000,29 @@
     <!-- Initial state -->
     <div id="initialState" class="state-box">
       <div class="state-icon">🗺️</div>
-      <h3>Select a city to view prices</h3>
-      <p>Enter the name of a Polish city in the search bar or click one of the cities below</p>
+      <h3>Wybierz miasto</h3>
+      <p>Wpisz nazwę miasta w wyszukiwarce albo wybierz je z listy.</p>
 
       <!-- Quick city buttons -->
       <div class="city-grid" id="cityGrid" style="margin-top:32px; max-width:700px; margin-left:auto; margin-right:auto;"></div>
 
       <div class="source-note" style="margin: 16px auto 0; justify-content: center;">
         <i class="fas fa-info-circle"></i>
-        Data: National Bank of Poland (NBP) – quarterly real estate price reports (PLN/m²)
+        Źródło: Narodowy Bank Polski (NBP), baza BaRN · ceny kwartalne (PLN/m²)
       </div>
     </div>
 
     <!-- Loading state -->
     <div id="loadingState" class="state-box" style="display:none">
       <div class="spinner"></div>
-      <h3>Fetching data…</h3>
+      <h3>Pobieranie danych…</h3>
       <p id="loadingCity"></p>
     </div>
 
     <!-- Error state -->
     <div id="errorState" class="state-box" style="display:none">
       <div class="state-icon">⚠️</div>
-      <h3 id="errorTitle">No data found</h3>
+      <h3 id="errorTitle">Nie znaleziono danych</h3>
       <p id="errorMsg"></p>
     </div>
 
@@ -1027,24 +1034,24 @@
       <div class="stats-grid" id="statsGrid">
         <div class="stat-card">
           <div class="stat-icon purple"><i class="fas fa-tag"></i></div>
-          <div class="stat-label">Current price</div>
+          <div class="stat-label">Najnowsza cena</div>
           <div class="stat-value" id="statLatest">–</div>
           <div class="stat-sub" id="statLatestPeriod"></div>
         </div>
         <div class="stat-card">
           <div class="stat-icon cyan"><i class="fas fa-chart-line"></i></div>
-          <div class="stat-label">Year-over-year change</div>
+          <div class="stat-label">Zmiana rok do roku</div>
           <div class="stat-value" id="statYoy">–</div>
           <div id="statYoyBadge"></div>
         </div>
         <div class="stat-card">
           <div class="stat-icon green"><i class="fas fa-arrow-down"></i></div>
-          <div class="stat-label">Historical minimum</div>
+          <div class="stat-label">Minimum w historii</div>
           <div class="stat-value" id="statMin">–</div>
         </div>
         <div class="stat-card">
           <div class="stat-icon amber"><i class="fas fa-arrow-up"></i></div>
-          <div class="stat-label">Historical maximum</div>
+          <div class="stat-label">Maksimum w historii</div>
           <div class="stat-value" id="statMax">–</div>
         </div>
       </div>
@@ -1053,13 +1060,13 @@
       <div class="chart-section" id="chartSection">
         <div class="chart-header">
           <div>
-            <div class="chart-title" id="chartTitle">Price trend</div>
+            <div class="chart-title" id="chartTitle">Zmiany cen</div>
             <div class="chart-subtitle" id="chartSubtitle"></div>
           </div>
           <div style="display:flex; flex-direction:column; gap:10px; align-items:flex-end">
             <div class="chart-tabs">
-              <button class="chart-tab active" onclick="switchChartType('line', this)">Line</button>
-              <button class="chart-tab" onclick="switchChartType('bar', this)">Bars</button>
+              <button class="chart-tab active" onclick="switchChartType('line', this)">Liniowy</button>
+              <button class="chart-tab" onclick="switchChartType('bar', this)">Słupkowy</button>
             </div>
             <div class="chart-legend" id="chartLegend"></div>
           </div>
@@ -1073,24 +1080,25 @@
       <div class="table-section" id="tableSection">
         <div class="table-header">
           <div>
-            <div class="chart-title">Quarterly data</div>
+            <div class="chart-title">Dane kwartalne</div>
             <div class="chart-subtitle" id="tableSubtitle"></div>
           </div>
           <span class="source-note">
             <i class="fas fa-database"></i>
-            Source: NBP
+            Źródło: NBP
           </span>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Year</th>
-                <th>Quarter</th>
-                <th>Market</th>
-                <th>Price Type</th>
-                <th>Price (PLN/m²)</th>
-                <th>QoQ Change</th>
+                <th>Rok</th>
+                <th>Kwartał</th>
+                <th>Rynek</th>
+                <th>Rodzaj ceny</th>
+                <th>Cena (PLN/m²)</th>
+                <th title="(średnia cena transakcyjna − średnia cena ofertowa) / średnia cena ofertowa × 100. Wartość ujemna oznacza transakcję poniżej ceny ofertowej; dodatnia — powyżej. Wskaźnik porównuje średnie kwartalne, nie pojedyncze transakcje.">Średni procent negocjacji</th>
+                <th>Zmiana kwartał do kwartału</th>
               </tr>
             </thead>
             <tbody id="tableBody"></tbody>
@@ -1102,8 +1110,8 @@
       <div class="compare-section" id="compareSection">
         <div class="chart-header" style="margin-bottom:20px">
           <div>
-            <div class="chart-title">Compare cities</div>
-            <div class="chart-subtitle">Price comparison between two cities</div>
+            <div class="chart-title">Porównaj miasta</div>
+            <div class="chart-subtitle">Porównanie najnowszych cen w dwóch miastach</div>
           </div>
         </div>
 
@@ -1112,7 +1120,7 @@
           <div class="compare-vs">VS</div>
           <select class="compare-select" id="compareCity2"></select>
           <button id="compareBtn" onclick="doCompare()">
-            <i class="fas fa-scale-balanced"></i> Compare
+            <i class="fas fa-scale-balanced"></i> Porównaj
           </button>
         </div>
 
@@ -1124,10 +1132,10 @@
 
   <!-- Footer -->
   <footer class="footer">
-    <div>Data: <a href="https://www.nbp.pl/statystyka-i-sprawozdawczosc/ceny-nieruchomosci/" target="_blank">National Bank of Poland (NBP)</a> — quarterly real estate price reports | PLN/m²</div>
+    <div>Dane: <a href="https://nbp.pl/publikacje/cykliczne-materialy-analityczne-nbp/rynek-nieruchomosci/informacja-kwartalna/" target="_blank" rel="noopener noreferrer">Narodowy Bank Polski (NBP), baza BaRN</a> · ceny kwartalne | PLN/m²</div>
     <div class="footer-row">
       <span>© 2025 FlatAnalyzer</span>
-      <a href="/api/docs" target="_blank">API Documentation</a>
+      <a href="/api/docs" target="_blank" rel="noopener noreferrer">Dokumentacja API</a>
       <a href="https://github.com/Earthalign" target="_blank">GitHub</a>
       <a href="https://earthalign.github.io/witoldwluczkowski/portfolio.html" target="_blank">Portfolio</a>
     </div>

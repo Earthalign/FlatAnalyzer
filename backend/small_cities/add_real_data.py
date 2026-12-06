@@ -1,6 +1,11 @@
 import json
+from pathlib import Path
 
-real_data = [
+DATASET_PATH = (
+    Path(__file__).resolve().parents[1] / "data" / "nbp_prices_dataset.json"
+)
+
+REAL_DATA = [
     {
       "city": "oborniki-slaskie",
       "city_display": "Oborniki Śląskie",
@@ -12,14 +17,23 @@ real_data = [
     }
 ]
 
-with open('backend/data/nbp_prices_dataset.json', 'r', encoding='utf-8') as f:
-    data = json.load(f)
 
-# Ensure no duplicates
-data['records'] = [r for r in data['records'] if r['city'] != 'oborniki-slaskie']
-data['records'].extend(real_data)
+def main() -> None:
+    with DATASET_PATH.open("r", encoding="utf-8") as file:
+        data = json.load(file)
 
-with open('backend/data/nbp_prices_dataset.json', 'w', encoding='utf-8') as f:
-    json.dump(data, f, ensure_ascii=False, indent=2)
+    data["records"] = [
+        record
+        for record in data["records"]
+        if record["city"] != "oborniki-slaskie"
+    ]
+    data["records"].extend(REAL_DATA)
 
-print("Added real OLX data for Oborniki Slaskie.")
+    with DATASET_PATH.open("w", encoding="utf-8") as file:
+        json.dump(data, file, ensure_ascii=False, indent=2)
+
+    print("Zaktualizowano legacy JSON o przykładowy rekord Obornik Śląskich.")
+
+
+if __name__ == "__main__":
+    main()

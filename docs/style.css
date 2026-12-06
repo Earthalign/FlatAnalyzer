@@ -92,6 +92,9 @@ tbody td.mono{font-family:'JetBrains Mono',monospace;font-size:0.83rem;color:var
 .badge-market.secondary{background:rgba(34,211,238,0.1);color:var(--accent-2)}
 .badge-type.offer{background:rgba(245,158,11,0.12);color:var(--accent-3)}
 .badge-type.transaction{background:rgba(16,185,129,0.12);color:var(--success)}
+.text-muted{color:var(--text-muted)}
+.text-success{color:var(--success);font-weight:600}
+.text-danger{color:var(--danger);font-weight:600}
 .city-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:9px;margin-bottom:28px}
 .city-pill{padding:9px 12px;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:var(--radius-md);font-size:0.82rem;font-weight:600;color:var(--text-secondary);text-align:center;cursor:pointer;transition:all var(--transition);display:flex;align-items:center;justify-content:center;gap:5px}
 .city-pill:hover{background:rgba(99,102,241,0.08);border-color:var(--accent);color:var(--accent-light);transform:translateY(-1px)}
