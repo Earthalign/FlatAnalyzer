@@ -13,7 +13,7 @@ class PriceFilters:
 
     def matches(self, record: PriceRecord) -> bool:
         return (
-            record.city == self.city.strip().casefold()
+            record.city.strip().casefold() == self.city.strip().casefold()
             and (self.market is None or record.market == self.market)
             and (self.price_type is None or record.price_type == self.price_type)
             and (self.year_from is None or record.year >= self.year_from)

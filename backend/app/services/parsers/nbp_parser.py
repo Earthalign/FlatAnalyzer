@@ -10,6 +10,11 @@ from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from app.models.price_record import Market, PriceRecord, PriceType
+from app.services.parsers.exceptions import (
+    NbpPeriodParseError,
+    NbpPriceParseError,
+    NbpWorkbookStructureError,
+)
 
 MARKET_SHEETS = {
     "Rynek pierwotny": Market.PRIMARY,
@@ -21,27 +26,11 @@ PRICE_TYPE_LABELS = {
     PriceType.OFFER: {"ceny ofertowe", "offer prices"},
     PriceType.TRANSACTION: {"ceny transakcyjne", "transaction prices"},
 }
-CITY_SLUGS = {
-    "Białystok": "bialystok",
-    "Bydgoszcz": "bydgoszcz",
-    "Gdańsk": "gdansk",
-    "Gdynia": "gdynia",
-    "Katowice": "katowice",
-    "Kielce": "kielce",
-    "Kraków": "krakow",
-    "Lublin": "lublin",
-    "Łódź": "lodz",
-    "Olsztyn": "olsztyn",
-    "Opole": "opole",
-    "Poznań": "poznan",
-    "Rzeszów": "rzeszow",
-    "Szczecin": "szczecin",
-    "Warszawa": "warszawa",
-    "Wrocław": "wroclaw",
-    "Zielona Góra": "zielona-gora",
+IGNORED_AGGREGATE_CITIES = {
+    "10 miast",
+    "6 miast bez Warszawy",
+    "7 miast",
 }
-
-
 @dataclass(frozen=True, slots=True)
 class SheetContext:
     sheet: Worksheet
@@ -60,8 +49,7 @@ class PriceBlock:
 @dataclass(frozen=True, slots=True)
 class CityColumn:
     index: int
-    display: str
-    slug: str
+    city: str
 
 
 class NbpWorkbookParser:
@@ -100,7 +88,9 @@ class NbpWorkbookParser:
         price_types: tuple[PriceType, ...],
     ) -> list[PriceRecord]:
         if sheet_name not in workbook.sheetnames:
-            raise ValueError(f"NBP workbook is missing the '{sheet_name}' sheet")
+            raise NbpWorkbookStructureError(
+                f"NBP workbook is missing the '{sheet_name}' sheet"
+            )
 
         sheet = workbook[sheet_name]
         header_row, headers = cls._find_headers(sheet, sheet_name)
@@ -133,7 +123,7 @@ class NbpWorkbookParser:
             missing_names = ", ".join(
                 sorted(price_type.value for price_type in missing_types)
             )
-            raise ValueError(
+            raise NbpWorkbookStructureError(
                 f"Missing price blocks in '{context.sheet.title}': {missing_names}"
             )
         return price_blocks
@@ -153,7 +143,7 @@ class NbpWorkbookParser:
         period_columns: list[int],
     ) -> PriceBlock:
         if len(period_columns) != 1 or len(price_types) != 1:
-            raise ValueError(
+            raise NbpWorkbookStructureError(
                 f"Expected one historical price block in '{context.sheet.title}'"
             )
         return PriceBlock(
@@ -183,7 +173,7 @@ class NbpWorkbookParser:
             if price_type is None:
                 continue
             if price_type in price_blocks:
-                raise ValueError(
+                raise NbpWorkbookStructureError(
                     f"Found multiple '{price_type.value}' price blocks "
                     f"in '{context.sheet.title}'"
                 )
@@ -228,7 +218,9 @@ class NbpWorkbookParser:
                 for value in row
             ):
                 return row_number, row
-        raise ValueError(f"Could not find a 'Kwartał' header in '{sheet_name}'")
+        raise NbpWorkbookStructureError(
+            f"Could not find a 'Kwartał' header in '{sheet_name}'"
+        )
 
     @classmethod
     def _parse_price_block(
@@ -270,8 +262,7 @@ class NbpWorkbookParser:
                     continue
                 records.append(
                     PriceRecord(
-                        city=city_column.slug,
-                        city_display=city_column.display,
+                        city=city_column.city,
                         year=year,
                         quarter=quarter,
                         market=context.market,
@@ -293,28 +284,27 @@ class NbpWorkbookParser:
             if not isinstance(value, str):
                 continue
 
-            city_display = re.sub(r"\*+$", "", value).strip()
-            city_slug = CITY_SLUGS.get(city_display)
-            if city_slug is not None:
-                columns.append(CityColumn(column, city_display, city_slug))
+            city = re.sub(r"\*+$", "", value).strip()
+            if city and city not in IGNORED_AGGREGATE_CITIES:
+                columns.append(CityColumn(column, city))
         return columns
 
     @staticmethod
     def _parse_period(value: object, sheet_name: str, row_number: int) -> tuple[int, int]:
         if not isinstance(value, str):
-            raise TypeError(
+            raise NbpPeriodParseError(
                 f"Unexpected period in '{sheet_name}' row {row_number}: {value!r}"
             )
 
         parts = value.strip().split()
         if len(parts) != 2 or parts[0] not in QUARTERS:
-            raise ValueError(
+            raise NbpPeriodParseError(
                 f"Unexpected period in '{sheet_name}' row {row_number}: {value!r}"
             )
         try:
             year = int(parts[1])
         except ValueError as error:
-            raise ValueError(
+            raise NbpPeriodParseError(
                 f"Unexpected period in '{sheet_name}' row {row_number}: {value!r}"
             ) from error
         return year, QUARTERS[parts[0]]
@@ -333,12 +323,12 @@ class NbpWorkbookParser:
         try:
             price = float(value)
         except (TypeError, ValueError) as error:
-            raise ValueError(
+            raise NbpPriceParseError(
                 f"Unexpected price in '{sheet_name}' row {row_number}, "
                 f"column {column}: {value!r}"
             ) from error
         if not math.isfinite(price) or price < 0:
-            raise ValueError(
+            raise NbpPriceParseError(
                 f"Unexpected price in '{sheet_name}' row {row_number}, "
                 f"column {column}: {value!r}"
             )

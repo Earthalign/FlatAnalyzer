@@ -5,6 +5,7 @@ import logging
 import httpx
 
 from app.models.price_record import PriceRecord
+from app.services.parsers.exceptions import NbpWorkbookStructureError
 from app.services.parsers.nbp_parser import NbpWorkbookParser
 
 logger = logging.getLogger(__name__)
@@ -31,7 +32,9 @@ class NbpWorkbookDataSource:
 
         records = NbpWorkbookParser.parse(response.content)
         if not records:
-            raise ValueError(f"NBP workbook at {self._url} contains no price records")
+            raise NbpWorkbookStructureError(
+                f"NBP workbook at {self._url} contains no price records"
+            )
 
         logger.info("Loaded %d price records from NBP BaRN", len(records))
         return records

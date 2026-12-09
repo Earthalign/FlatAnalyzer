@@ -16,8 +16,7 @@ class PriceType(str, Enum):
 
 
 class PriceRecord(BaseModel):
-    city: str = Field(description="City slug")
-    city_display: str = Field(description="City display name")
+    city: str = Field(description="City display name")
     year: int = Field(..., ge=2000)
     quarter: int = Field(..., ge=1, le=4)
     market: Market
@@ -38,7 +37,6 @@ class PriceRecord(BaseModel):
 
 class PriceSummary(BaseModel):
     city: str
-    city_display: str
     market: Market
     price_type: PriceType
     latest_price: float
@@ -83,7 +81,6 @@ class PriceSummary(BaseModel):
 
         return cls(
             city=latest.city,
-            city_display=latest.city_display,
             market=latest.market,
             price_type=latest.price_type,
             latest_price=latest.price_per_sqm,

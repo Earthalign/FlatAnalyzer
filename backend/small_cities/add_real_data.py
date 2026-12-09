@@ -7,8 +7,7 @@ DATASET_PATH = (
 
 REAL_DATA = [
     {
-      "city": "oborniki-slaskie",
-      "city_display": "Oborniki Śląskie",
+      "city": "Oborniki Śląskie",
       "year": 2025,
       "quarter": 1,
       "market": "secondary",
@@ -25,7 +24,7 @@ def main() -> None:
     data["records"] = [
         record
         for record in data["records"]
-        if record["city"] != "oborniki-slaskie"
+        if record["city"] != "Oborniki Śląskie"
     ]
     data["records"].extend(REAL_DATA)
 

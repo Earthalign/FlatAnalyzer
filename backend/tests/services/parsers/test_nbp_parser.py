@@ -5,6 +5,7 @@ from io import BytesIO
 import pytest
 from openpyxl import Workbook
 
+from app.services.parsers.exceptions import NbpPeriodParseError, NbpPriceParseError
 from app.services.parsers.nbp_parser import NbpWorkbookParser
 
 
@@ -63,21 +64,25 @@ def test_parses_prices_from_all_markets_and_price_types():
     records = NbpWorkbookParser.parse(create_workbook())
 
     assert len(records) == 17
+    assert all(
+        record.city not in {"10 miast", "6 miast bez Warszawy", "7 miast"}
+        for record in records
+    )
     latest_record = next(
         record
         for record in records
-        if record.city == "krakow"
+        if record.city == "Kraków"
         and record.market == "secondary"
         and record.price_type == "transaction"
         and record.year == 2026
         and record.quarter == 4
     )
-    assert latest_record.city_display == "Kraków"
+    assert latest_record.city == "Kraków"
     assert latest_record.price_per_sqm == 11500
     historical_record = next(
         record
         for record in records
-        if record.city == "warszawa" and record.year == 2000 and record.quarter == 1
+        if record.city == "Warszawa" and record.year == 2000 and record.quarter == 1
     )
     assert historical_record.market == "secondary"
     assert historical_record.price_type == "transaction"
@@ -104,5 +109,11 @@ def test_skips_empty_prices(value: object) -> None:
 
 @pytest.mark.parametrize("value", ["not a price", -1, float("nan"), float("inf")])
 def test_rejects_invalid_prices(value: object) -> None:
-    with pytest.raises(ValueError, match="Unexpected price"):
+    with pytest.raises(NbpPriceParseError, match="Unexpected price"):
         NbpWorkbookParser._parse_price(value, "test sheet", 1, 1)
+
+
+@pytest.mark.parametrize("value", [None, "", "2026", "XV 2026"])
+def test_rejects_invalid_periods(value: object) -> None:
+    with pytest.raises(NbpPeriodParseError, match="Unexpected period"):
+        NbpWorkbookParser._parse_period(value, "test sheet", 1)

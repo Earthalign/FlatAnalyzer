@@ -20,11 +20,10 @@ class PriceService:
         return self._records
 
     def get_all_cities(self) -> list[dict]:
-        seen: dict[str, str] = {}
+        seen: set[str] = set()
         for record in self.records:
-            if record.city not in seen:
-                seen[record.city] = record.city_display
-        return [{"slug": slug, "display": display} for slug, display in sorted(seen.items())]
+            seen.add(record.city)
+        return [{"city": city} for city in sorted(seen)]
 
     def get_prices(self, filters: PriceFilters) -> list[PriceRecord]:
         matching_records = (

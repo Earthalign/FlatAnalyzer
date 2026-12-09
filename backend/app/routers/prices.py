@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.models.filters import ComparisonFilters, PriceFilters, SummaryFilters
-from app.models.price_record import PriceType
+from app.models.price_record import PriceRecord, PriceType
 
 router = APIRouter(prefix="/api/prices", tags=["prices"])
 
@@ -24,7 +24,7 @@ async def get_prices(
     ):
         raise HTTPException(
             status_code=400,
-            detail="year_from must be less than or equal to year_to",
+            detail="Parameter 'year_from' cannot be greater than 'year_to'",
         )
 
     records = price_service.get_prices(filters)
@@ -37,6 +37,17 @@ async def get_prices(
         price_service.get_average_negotiation_percentages(filters)
     )
 
+    def serialize_record(record: PriceRecord) -> dict:
+        data = record.model_dump()
+        data["average_negotiation_pct"] = (
+            average_negotiation_percentages.get(
+                (record.market, record.year, record.quarter)
+            )
+            if record.price_type == PriceType.TRANSACTION
+            else None
+        )
+        return data
+
     return {
         "city": filters.city,
         "filters": {
@@ -46,19 +57,7 @@ async def get_prices(
             "year_to": filters.year_to,
         },
         "count": len(records),
-        "records": [
-            {
-                **record.model_dump(),
-                "average_negotiation_pct": (
-                    average_negotiation_percentages.get(
-                        (record.market, record.year, record.quarter)
-                    )
-                    if record.price_type == PriceType.TRANSACTION
-                    else None
-                ),
-            }
-            for record in records
-        ],
+        "records": [serialize_record(record) for record in records],
     }
 
 
@@ -85,7 +84,7 @@ async def compare_cities(
     if filters.city_a.strip().casefold() == filters.city_b.strip().casefold():
         raise HTTPException(
             status_code=400,
-            detail="city_a and city_b must identify different cities",
+            detail="'city_a' and 'city_b' are the same",
         )
 
     price_service = request.app.state.price_service

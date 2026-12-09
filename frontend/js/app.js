@@ -54,9 +54,9 @@ function renderCityGrid() {
   if (!grid || !state.cities.length) return;
 
   grid.innerHTML = state.cities.map((city) => `
-    <button class="city-pill" onclick="searchCity('${city.slug}', '${city.display}')">
+    <button class="city-pill" onclick="searchCity('${city.city}')">
       <i class="fas fa-city" aria-hidden="true"></i>
-      ${city.display}
+      ${city.city}
     </button>
   `).join('');
 }
@@ -67,7 +67,7 @@ function populateCompareSelects() {
   if (!firstSelect || !secondSelect) return;
 
   const options = state.cities
-    .map((city) => `<option value="${city.slug}">${city.display}</option>`)
+    .map((city) => `<option value="${city.city}">${city.city}</option>`)
     .join('');
   firstSelect.innerHTML = options;
   secondSelect.innerHTML = options;
@@ -87,8 +87,7 @@ function setupInputListeners() {
     }
 
     const matches = state.cities.filter((city) =>
-      normalizeCityName(city.display).includes(query) ||
-      normalizeCityName(city.slug).includes(query)
+      normalizeCityName(city.city).includes(query)
     );
     if (!matches.length) {
       suggestions.classList.remove('open');
@@ -96,9 +95,9 @@ function setupInputListeners() {
     }
 
     suggestions.innerHTML = matches.slice(0, 8).map((city) => `
-      <div class="autocomplete-item" onclick="selectCity('${city.slug}', '${city.display}')">
+      <div class="autocomplete-item" onclick="selectCity('${city.city}')">
         <i class="fas fa-map-marker-alt city-icon" aria-hidden="true"></i>
-        ${city.display}
+        ${city.city}
       </div>
     `).join('');
     suggestions.classList.add('open');
@@ -129,14 +128,14 @@ function normalizeCityName(value) {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-function selectCity(slug, display) {
-  searchCity(slug, display);
+function selectCity(city) {
+  searchCity(city);
 }
 
-function searchCity(slug, display) {
-  document.getElementById('cityInput').value = display;
+function searchCity(city) {
+  document.getElementById('cityInput').value = city;
   document.getElementById('autocompleteList').classList.remove('open');
-  state.currentCity = slug;
+  state.currentCity = city;
   doSearch();
 }
 
@@ -152,11 +151,9 @@ function setFilter(filterName, value, button) {
 function findCity(input) {
   const query = normalizeCityName(input);
   return state.cities.find((city) =>
-    normalizeCityName(city.display) === query ||
-    normalizeCityName(city.slug) === query
+    normalizeCityName(city.city) === query
   ) || state.cities.find((city) =>
-    normalizeCityName(city.display).includes(query) ||
-    normalizeCityName(city.slug).includes(query)
+    normalizeCityName(city.city).includes(query)
   );
 }
 
@@ -181,30 +178,27 @@ async function doSearch() {
   }
 
   const city = findCity(input);
-  const citySlug = city ? city.slug : normalizeCityName(input)
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  const cityDisplay = city ? city.display : input;
+  const cityName = city ? city.city : input;
 
-  state.currentCity = citySlug;
-  document.getElementById('cityInput').value = cityDisplay;
-  showLoading(cityDisplay);
+  state.currentCity = cityName;
+  document.getElementById('cityInput').value = cityName;
+  showLoading(cityName);
 
   try {
     const market = state.filters.market || 'secondary';
     const priceType = state.filters.price_type || 'transaction';
     const [priceData, summary] = await Promise.all([
-      Api.getPrices(citySlug, {
+      Api.getPrices(cityName, {
         market: state.filters.market || undefined,
         price_type: state.filters.price_type || undefined,
         year_from: state.filters.year_from || undefined,
         year_to: state.filters.year_to || undefined,
       }),
-      Api.getSummary(citySlug, market, priceType),
+      Api.getSummary(cityName, market, priceType),
     ]);
 
     if (requestId !== state.searchRequestId) return;
-    renderResults(priceData.records, summary, cityDisplay);
+    renderResults(priceData.records, summary, cityName);
     showToast(`Wczytano ${formatRecordCount(priceData.records.length)}.`, 'success');
   } catch (error) {
     if (requestId !== state.searchRequestId) return;
@@ -224,7 +218,7 @@ function renderResults(records, summary, cityDisplay) {
   showState('results');
   document.getElementById('searchBtn').disabled = false;
 
-  const city = summary?.city_display || cityDisplay;
+  const city = summary?.city || cityDisplay;
   document.getElementById('resultsCityLabel').textContent =
     `📍 ${city} — ${formatRecordCount(records.length)}`;
 
@@ -433,7 +427,7 @@ function renderComparisonCard(summary) {
 
   return `
     <div class="compare-city-card">
-      <div class="compare-city-name">${summary.city_display}</div>
+      <div class="compare-city-name">${summary.city}</div>
       <div class="compare-city-price">
         ${formatPLN(summary.latest_price)}
         <span class="compare-price-unit">PLN/m²</span>

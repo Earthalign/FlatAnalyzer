@@ -28,8 +28,7 @@ def main() -> None:
             ):
                 records.append(
                     {
-                        "city": "oborniki-slaskie",
-                        "city_display": "Oborniki Śląskie",
+                        "city": "Oborniki Śląskie",
                         "year": year,
                         "quarter": 1,
                         "market": market,

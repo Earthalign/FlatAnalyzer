@@ -10,8 +10,7 @@ from app.services.price_service import PriceService
 def sample_records() -> list[PriceRecord]:
     return [
         PriceRecord(
-            city="warszawa",
-            city_display="Warszawa",
+            city="Warszawa",
             year=2022,
             quarter=1,
             market="secondary",
@@ -19,8 +18,7 @@ def sample_records() -> list[PriceRecord]:
             price_per_sqm=11800,
         ),
         PriceRecord(
-            city="warszawa",
-            city_display="Warszawa",
+            city="Warszawa",
             year=2023,
             quarter=1,
             market="secondary",
@@ -28,8 +26,7 @@ def sample_records() -> list[PriceRecord]:
             price_per_sqm=12700,
         ),
         PriceRecord(
-            city="warszawa",
-            city_display="Warszawa",
+            city="Warszawa",
             year=2023,
             quarter=1,
             market="secondary",
@@ -37,8 +34,7 @@ def sample_records() -> list[PriceRecord]:
             price_per_sqm=13900,
         ),
         PriceRecord(
-            city="warszawa",
-            city_display="Warszawa",
+            city="Warszawa",
             year=2023,
             quarter=1,
             market="primary",
@@ -46,8 +42,7 @@ def sample_records() -> list[PriceRecord]:
             price_per_sqm=13100,
         ),
         PriceRecord(
-            city="krakow",
-            city_display="Kraków",
+            city="Kraków",
             year=2023,
             quarter=1,
             market="secondary",
@@ -55,8 +50,7 @@ def sample_records() -> list[PriceRecord]:
             price_per_sqm=11900,
         ),
         PriceRecord(
-            city="krakow",
-            city_display="Kraków",
+            city="Kraków",
             year=2024,
             quarter=1,
             market="secondary",

@@ -3,14 +3,16 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from app.config import settings
+from app.exception_handlers import handle_nbp_workbook_error
 from app.models.price_record import PriceRecord
 from app.services.data_sources.nbp_data_source import NbpWorkbookDataSource
+from app.services.parsers.exceptions import NbpWorkbookError
 from app.services.price_service import PriceService
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-
+from fastapi import Request
 from .routers import cities, prices
 
 logging.basicConfig(
@@ -28,9 +30,13 @@ def create_app(records: list[PriceRecord] | None = None) -> FastAPI:
         logger.info("Starting %s v%s", settings.app_name, settings.app_version)
         source_records = records
         if source_records is None:
-            source_records = await NbpWorkbookDataSource(
-                settings.nbp_dataset_url
-            ).fetch_records()
+            try:
+                source_records = await NbpWorkbookDataSource(
+                    settings.nbp_dataset_url
+                ).fetch_records()
+            except NbpWorkbookError as exc:
+                logger.exception("Could not initialize FlatAnalyzer from NBP data")
+                raise
 
         price_service = PriceService(source_records)
         app.state.price_service = price_service
@@ -55,6 +61,11 @@ def create_app(records: list[PriceRecord] | None = None) -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+    )
+
+    app.add_exception_handler(
+        NbpWorkbookError,
+        handle_nbp_workbook_error,
     )
 
     app.include_router(cities.router)

@@ -8,8 +8,7 @@ from app.models.price_record import PriceRecord
 def test_price_record_rejects_non_positive_or_non_finite_prices(price: float) -> None:
     with pytest.raises(ValidationError):
         PriceRecord(
-            city="warszawa",
-            city_display="Warszawa",
+            city="Warszawa",
             year=2026,
             quarter=1,
             market="secondary",
@@ -20,8 +19,7 @@ def test_price_record_rejects_non_positive_or_non_finite_prices(price: float) ->
 
 def test_price_record_accepts_years_after_2030() -> None:
     record = PriceRecord(
-        city="warszawa",
-        city_display="Warszawa",
+        city="Warszawa",
         year=2031,
         quarter=1,
         market="secondary",

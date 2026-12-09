@@ -29,18 +29,17 @@ class TestCitiesEndpoint:
         assert "cities" in data
         assert data["count"] >= 0
 
-    def test_cities_have_slug_and_display(self, app_client):
+    def test_cities_have_city_name(self, app_client):
         resp = app_client.get("/api/cities/")
         assert resp.status_code == 200
         for city in resp.json()["cities"]:
-            assert "slug" in city
-            assert "display" in city
+            assert "city" in city
 
 
 class TestPricesEndpoint:
     @pytest.mark.parametrize("city,expect_status", [
-        ("warszawa",    200),
-        ("krakow",      200),
+        ("Warszawa",    200),
+        ("Kraków",      200),
         ("nieistniejace", 404),
     ])
     def test_prices_by_city(self, app_client, city, expect_status):
@@ -48,7 +47,7 @@ class TestPricesEndpoint:
         assert resp.status_code == expect_status
 
     def test_prices_returns_records_list(self, app_client):
-        resp = app_client.get("/api/prices/?city=warszawa")
+        resp = app_client.get("/api/prices/?city=Warszawa")
         assert resp.status_code == 200
         data = resp.json()
         assert "records" in data
@@ -56,13 +55,13 @@ class TestPricesEndpoint:
         assert len(data["records"]) > 0
 
     def test_prices_filter_by_market(self, app_client):
-        resp = app_client.get("/api/prices/?city=warszawa&market=secondary")
+        resp = app_client.get("/api/prices/?city=Warszawa&market=secondary")
         assert resp.status_code == 200
         for record in resp.json()["records"]:
             assert record["market"] == "secondary"
 
     def test_prices_filter_by_price_type(self, app_client):
-        resp = app_client.get("/api/prices/?city=warszawa&price_type=transaction")
+        resp = app_client.get("/api/prices/?city=Warszawa&price_type=transaction")
         assert resp.status_code == 200
         for record in resp.json()["records"]:
             assert record["price_type"] == "transaction"
@@ -72,7 +71,7 @@ class TestPricesEndpoint:
         app_client,
     ):
         resp = app_client.get(
-            "/api/prices/?city=warszawa&market=secondary&price_type=transaction"
+            "/api/prices/?city=Warszawa&market=secondary&price_type=transaction"
         )
 
         assert resp.status_code == 200
@@ -85,7 +84,7 @@ class TestPricesEndpoint:
         assert record["average_negotiation_pct"] == -8.63
 
         offer_response = app_client.get(
-            "/api/prices/?city=warszawa&market=secondary&price_type=offer"
+            "/api/prices/?city=Warszawa&market=secondary&price_type=offer"
         )
         offer_record = next(
             item
@@ -95,7 +94,7 @@ class TestPricesEndpoint:
         assert offer_record["average_negotiation_pct"] is None
 
         primary_response = app_client.get(
-            "/api/prices/?city=warszawa&market=primary&price_type=offer"
+            "/api/prices/?city=Warszawa&market=primary&price_type=offer"
         )
         primary_record = next(
             item
@@ -106,32 +105,32 @@ class TestPricesEndpoint:
 
     @pytest.mark.parametrize("bad_market", ["wrong", "both", "123"])
     def test_prices_invalid_market_returns_422(self, app_client, bad_market):
-        resp = app_client.get(f"/api/prices/?city=warszawa&market={bad_market}")
+        resp = app_client.get(f"/api/prices/?city=Warszawa&market={bad_market}")
         assert resp.status_code == 422
 
     def test_prices_rejects_reversed_year_range(self, app_client):
         resp = app_client.get(
-            "/api/prices/?city=warszawa&year_from=2024&year_to=2023"
+            "/api/prices/?city=Warszawa&year_from=2024&year_to=2023"
         )
 
         assert resp.status_code == 400
 
     def test_summary_rejects_invalid_price_type(self, app_client):
         resp = app_client.get(
-            "/api/prices/summary?city=warszawa&price_type=invalid"
+            "/api/prices/summary?city=Warszawa&price_type=invalid"
         )
 
         assert resp.status_code == 422
 
     def test_compare_rejects_invalid_market(self, app_client):
         resp = app_client.get(
-            "/api/prices/compare?city_a=warszawa&city_b=krakow&market=invalid"
+            "/api/prices/compare?city_a=Warszawa&city_b=Kraków&market=invalid"
         )
 
         assert resp.status_code == 422
 
     def test_prices_filter_by_year(self, app_client):
-        resp = app_client.get("/api/prices/?city=warszawa&year_from=2023&year_to=2023")
+        resp = app_client.get("/api/prices/?city=Warszawa&year_from=2023&year_to=2023")
         assert resp.status_code == 200
         for record in resp.json()["records"]:
             assert record["year"] == 2023
@@ -139,8 +138,8 @@ class TestPricesEndpoint:
 
 class TestSummaryEndpoint:
     @pytest.mark.parametrize("city,expected_status", [
-        ("warszawa", 200),
-        ("krakow",   200),
+        ("Warszawa", 200),
+        ("Kraków",   200),
         ("xyz_unknown", 404),
     ])
     def test_summary_status(self, app_client, city, expected_status):
@@ -151,7 +150,7 @@ class TestSummaryEndpoint:
 
     def test_summary_has_required_fields(self, app_client):
         resp = app_client.get(
-            "/api/prices/summary?city=warszawa&market=secondary&price_type=transaction"
+            "/api/prices/summary?city=Warszawa&market=secondary&price_type=transaction"
         )
         data = resp.json()
         for field in ["city", "latest_price", "min_price", "max_price", "records_count"]:
@@ -161,7 +160,7 @@ class TestSummaryEndpoint:
 class TestCompareEndpoint:
     def test_compare_two_cities(self, app_client):
         resp = app_client.get(
-            "/api/prices/compare?city_a=warszawa&city_b=krakow&market=secondary&price_type=transaction"
+            "/api/prices/compare?city_a=Warszawa&city_b=Kraków&market=secondary&price_type=transaction"
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -171,13 +170,13 @@ class TestCompareEndpoint:
 
     def test_compare_unknown_city_returns_404(self, app_client):
         resp = app_client.get(
-            "/api/prices/compare?city_a=warszawa&city_b=nieznanemiasto&market=secondary&price_type=transaction"
+            "/api/prices/compare?city_a=Warszawa&city_b=NieznaneMiasto&market=secondary&price_type=transaction"
         )
         assert resp.status_code == 404
 
     def test_compare_rejects_the_same_city(self, app_client):
         resp = app_client.get(
-            "/api/prices/compare?city_a=warszawa&city_b=WARSZAWA"
+            "/api/prices/compare?city_a=Warszawa&city_b=WARSZAWA"
         )
 
         assert resp.status_code == 400
