@@ -5,13 +5,28 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.models.filters import ComparisonFilters, PriceFilters, SummaryFilters
-from app.models.price_record import PriceRecord, PriceType
+from app.models.price_record import (
+    PriceComparison,
+    PriceRecord,
+    PriceSummary,
+    PriceType,
+)
+from app.models.responses import PriceRecordsResponse
 
 router = APIRouter(prefix="/api/prices", tags=["prices"])
 
 
-@router.get("/", summary="Get historical price records for a city")
-async def get_prices(
+@router.get(
+    "/",
+    summary="Get historical price records for a city",
+    description=(
+        "Returns matching price records and the filters used. "
+        "Transaction records include a negotiation percentage when offer data "
+        "is available."
+    ),
+    response_model=PriceRecordsResponse,
+)
+def get_prices(
     request: Request,
     filters: Annotated[PriceFilters, Depends()],
 ):
@@ -61,8 +76,16 @@ async def get_prices(
     }
 
 
-@router.get("/summary", summary="Get price summary / statistics for a city")
-async def get_price_summary(
+@router.get(
+    "/summary",
+    summary="Get price summary / statistics for a city",
+    description=(
+        "Returns the latest, minimum, and maximum prices, with a year-over-year "
+        "change when the same quarter is available for the previous year."
+    ),
+    response_model=PriceSummary,
+)
+def get_price_summary(
     request: Request,
     filters: Annotated[SummaryFilters, Depends()],
 ):
@@ -76,8 +99,15 @@ async def get_price_summary(
     return summary.model_dump()
 
 
-@router.get("/compare", summary="Compare prices between two cities")
-async def compare_cities(
+@router.get(
+    "/compare",
+    summary="Compare prices between two cities",
+    description=(
+        "Compares the latest available prices for two different cities."
+    ),
+    response_model=PriceComparison,
+)
+def compare_cities(
     request: Request,
     filters: Annotated[ComparisonFilters, Depends()],
 ):

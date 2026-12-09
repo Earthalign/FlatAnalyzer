@@ -21,6 +21,40 @@ class TestHealthEndpoint:
         assert resp.json()["status"] == "ok"
 
 
+class TestOpenAPIDocumentation:
+    def test_endpoints_document_response_models(self, app_client):
+        openapi = app_client.get("/api/openapi.json").json()
+        paths = openapi["paths"]
+        schemas = openapi["components"]["schemas"]
+
+        assert (
+            paths["/api/cities/"]["get"]["responses"]["200"]["content"][
+                "application/json"
+            ]["schema"]["$ref"]
+            == "#/components/schemas/CitiesResponse"
+        )
+        assert (
+            paths["/api/prices/"]["get"]["responses"]["200"]["content"][
+                "application/json"
+            ]["schema"]["$ref"]
+            == "#/components/schemas/PriceRecordsResponse"
+        )
+        assert (
+            paths["/api/prices/summary"]["get"]["responses"]["200"]["content"][
+                "application/json"
+            ]["schema"]["$ref"]
+            == "#/components/schemas/PriceSummary"
+        )
+        assert (
+            paths["/api/prices/compare"]["get"]["responses"]["200"]["content"][
+                "application/json"
+            ]["schema"]["$ref"]
+            == "#/components/schemas/PriceComparison"
+        )
+        assert paths["/api/prices/"]["get"]["description"]
+        assert schemas["PriceRecordsResponse"]["description"]
+
+
 class TestCitiesEndpoint:
     def test_cities_returns_list(self, app_client):
         resp = app_client.get("/api/cities/")

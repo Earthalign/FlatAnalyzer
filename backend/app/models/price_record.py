@@ -2,33 +2,31 @@ from __future__ import annotations
 
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 
-class Market(str, Enum):
+class Market(Enum):
     PRIMARY = "primary"
     SECONDARY = "secondary"
 
 
-class PriceType(str, Enum):
+class PriceType(Enum):
     OFFER = "offer"
     TRANSACTION = "transaction"
 
 
 class PriceRecord(BaseModel):
     city: str = Field(description="City display name")
-    year: int = Field(..., ge=2000)
-    quarter: int = Field(..., ge=1, le=4)
-    market: Market
-    price_type: PriceType
+    year: int = Field(..., ge=2000, description="Calendar year")
+    quarter: int = Field(..., ge=1, le=4, description="Quarter of the year")
+    market: Market = Field(description="Housing market")
+    price_type: PriceType = Field(description="Offer or transaction price")
     price_per_sqm: float = Field(
         gt=0,
         allow_inf_nan=False,
         description="Price per square meter in PLN",
     )
-    source: str = "NBP"
-
-    model_config = ConfigDict(use_enum_values=True)
+    source: str = Field(default="NBP", description="Data source")
 
     @property
     def period_label(self) -> str:
@@ -36,19 +34,22 @@ class PriceRecord(BaseModel):
 
 
 class PriceSummary(BaseModel):
-    city: str
-    market: Market
-    price_type: PriceType
-    latest_price: float
-    latest_year: int
-    latest_quarter: int
-    min_price: float
-    max_price: float
-    price_change_yoy: float | None = Field(default=None)
-    records_count: int
-    available_years: list[int]
+    """Price statistics for one city, market, and price type."""
 
-    model_config = ConfigDict(use_enum_values=True)
+    city: str = Field(description="City display name")
+    market: Market = Field(description="Housing market")
+    price_type: PriceType = Field(description="Price type")
+    latest_price: float = Field(description="Most recent price per square meter")
+    latest_year: int = Field(description="Year of the most recent price")
+    latest_quarter: int = Field(description="Quarter of the most recent price")
+    min_price: float = Field(description="Lowest price in the selected records")
+    max_price: float = Field(description="Highest price in the selected records")
+    price_change_yoy: float | None = Field(
+        default=None,
+        description="Year-over-year percentage change for the same quarter",
+    )
+    records_count: int = Field(description="Number of records in the summary")
+    available_years: list[int] = Field(description="Years with available records")
 
     @classmethod
     def from_records(
@@ -95,7 +96,13 @@ class PriceSummary(BaseModel):
 
 
 class PriceComparison(BaseModel):
-    city_a: PriceSummary
-    city_b: PriceSummary
-    difference_pln: float
-    difference_pct: float
+    """Latest-price comparison between two cities."""
+
+    city_a: PriceSummary = Field(description="Summary for the first city")
+    city_b: PriceSummary = Field(description="Summary for the second city")
+    difference_pln: float = Field(
+        description="Latest price in city A minus latest price in city B, in PLN"
+    )
+    difference_pct: float = Field(
+        description="Price difference as a percentage of city B's latest price"
+    )

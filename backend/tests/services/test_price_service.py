@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from app.models.filters import ComparisonFilters, PriceFilters, SummaryFilters
-from app.models.price_record import PriceRecord
+from app.models.price_record import Market, PriceRecord, PriceType
 from app.services.price_service import PriceService
 
 
@@ -13,11 +13,11 @@ from app.services.price_service import PriceService
         (PriceFilters(city="Warszawa"), [11800, 12700, 13900, 13100]),
         (PriceFilters(city="Kraków"), [11900, 13900]),
         (
-            PriceFilters(city="Warszawa", market="secondary"),
+            PriceFilters(city="Warszawa", market=Market.SECONDARY),
             [11800, 12700, 13900],
         ),
         (
-            PriceFilters(city="Warszawa", price_type="offer"),
+            PriceFilters(city="Warszawa", price_type=PriceType.OFFER),
             [13900, 13100],
         ),
         (PriceFilters(city="Nieistniejące"), []),
@@ -111,8 +111,8 @@ def test_get_average_negotiation_percentages(
 ) -> None:
     records = []
     for price_type, price in (
-        ("offer", offer_price),
-        ("transaction", transaction_price),
+        (PriceType.OFFER, offer_price),
+        (PriceType.TRANSACTION, transaction_price),
     ):
         if price is not None:
             records.append(
@@ -130,13 +130,13 @@ def test_get_average_negotiation_percentages(
     percentages = service.get_average_negotiation_percentages(
         PriceFilters(
             city="Warszawa",
-            market="secondary",
-            price_type="transaction",
+            market=Market.SECONDARY,
+            price_type=PriceType.TRANSACTION,
         )
     )
 
     expected = (
-        {("secondary", 2024, 2): expected_percentage}
+        {(Market.SECONDARY, 2024, 2): expected_percentage}
         if expected_percentage is not None
         else {}
     )

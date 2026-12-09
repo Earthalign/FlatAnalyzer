@@ -75,8 +75,7 @@ FlatAnalyzer/
 │   │   └── routers/             # API endpoints (/api/prices, /api/cities)
 │   ├── data/
 │   │   ├── flatanalyzer.db      # Legacy database; not used by the live API
-│   │   └── nbp_prices_dataset.json  # Legacy file used by small_cities scripts, not the live API
-│   ├── small_cities/            # Legacy scraping and insertion scripts; not used by the live API
+│   │   └── nbp_prices_dataset.json  # Legacy/demo dataset; not used by the live API
 │   ├── requirements.txt         # Runtime dependencies
 │   ├── requirements-dev.txt     # Test dependencies
 │   └── tests/
@@ -90,8 +89,6 @@ FlatAnalyzer/
 │   │   │   ├── parsers/
 │   │   │   │   └── test_nbp_parser.py
 │   │   │   └── test_price_service.py
-│   │   └── small_cities/
-│   │       └── test_scraper_oborniki.py
 ├── frontend/
 │   ├── index.html               # Main application frontend
 │   └── js/
@@ -106,8 +103,8 @@ FlatAnalyzer/
 
 The backend loads the NBP workbook once during application startup. Downloading,
 parsing and price queries are separate modules; the service keeps the parsed
-records in memory for API requests. The `small_cities/` scripts and local JSON
-dataset are legacy/demo utilities and are not used by the live API. Unit tests
+records in memory for API requests. The local JSON dataset is a legacy/demo
+utility and is not used by the live API. Unit tests
 mirror the backend modules under `backend/tests/`, while endpoint integration
 tests live under `backend/tests/api/`.
 

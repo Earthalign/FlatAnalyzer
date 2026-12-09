@@ -15,22 +15,15 @@ from app.services.parsers.exceptions import (
     NbpPriceParseError,
     NbpWorkbookStructureError,
 )
+from app.services.parsers.parser_constants import (
+    HISTORICAL_SHEET,
+    IGNORED_AGGREGATE_CITIES,
+    MARKET_SHEETS,
+    PRICE_TYPE_LABELS,
+    QUARTERS,
+)
 
-MARKET_SHEETS = {
-    "Rynek pierwotny": Market.PRIMARY,
-    "Rynek wtórny": Market.SECONDARY,
-}
-HISTORICAL_SHEET = "Ceny historyczne rynek wtórny"
-QUARTERS = {"I": 1, "II": 2, "III": 3, "IV": 4}
-PRICE_TYPE_LABELS = {
-    PriceType.OFFER: {"ceny ofertowe", "offer prices"},
-    PriceType.TRANSACTION: {"ceny transakcyjne", "transaction prices"},
-}
-IGNORED_AGGREGATE_CITIES = {
-    "10 miast",
-    "6 miast bez Warszawy",
-    "7 miast",
-}
+
 @dataclass(frozen=True, slots=True)
 class SheetContext:
     sheet: Worksheet

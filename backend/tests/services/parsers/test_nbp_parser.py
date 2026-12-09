@@ -5,6 +5,7 @@ from io import BytesIO
 import pytest
 from openpyxl import Workbook
 
+from app.models.price_record import Market, PriceType
 from app.services.parsers.exceptions import NbpPeriodParseError, NbpPriceParseError
 from app.services.parsers.nbp_parser import NbpWorkbookParser
 
@@ -72,8 +73,8 @@ def test_parses_prices_from_all_markets_and_price_types():
         record
         for record in records
         if record.city == "Kraków"
-        and record.market == "secondary"
-        and record.price_type == "transaction"
+        and record.market is Market.SECONDARY
+        and record.price_type is PriceType.TRANSACTION
         and record.year == 2026
         and record.quarter == 4
     )
@@ -84,8 +85,8 @@ def test_parses_prices_from_all_markets_and_price_types():
         for record in records
         if record.city == "Warszawa" and record.year == 2000 and record.quarter == 1
     )
-    assert historical_record.market == "secondary"
-    assert historical_record.price_type == "transaction"
+    assert historical_record.market is Market.SECONDARY
+    assert historical_record.price_type is PriceType.TRANSACTION
     assert historical_record.price_per_sqm == 2500
 
 

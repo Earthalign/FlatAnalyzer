@@ -8,8 +8,7 @@ const STATIC_CITIES = [
   { slug: 'katowice', display: 'Katowice' }, { slug: 'lublin', display: 'Lublin' },
   { slug: 'szczecin', display: 'Szczecin' }, { slug: 'bialystok', display: 'Białystok' },
   { slug: 'rzeszow', display: 'Rzeszów' }, { slug: 'bydgoszcz', display: 'Bydgoszcz' },
-  { slug: 'gdynia', display: 'Gdynia' }, { slug: 'olsztyn', display: 'Olsztyn' },
-  { slug: 'oborniki-slaskie', display: 'Oborniki Śląskie' }
+  { slug: 'gdynia', display: 'Gdynia' }, { slug: 'olsztyn', display: 'Olsztyn' }
 ];
 
 // Compact dataset: [city, city_display, year, quarter, market, price_type, price_per_sqm]
@@ -129,17 +128,6 @@ const RAW = [
   ['olsztyn', 'Olsztyn', 2022, 1, 'primary', 'transaction', 7300], ['olsztyn', 'Olsztyn', 2024, 1, 'primary', 'transaction', 9500],
   ['olsztyn', 'Olsztyn', 2025, 1, 'primary', 'transaction', 10000],
 
-  ['oborniki-slaskie', 'Oborniki Slaskie', 2024, 1, 'secondary', 'offer', 9800],
-  ['oborniki-slaskie', 'Oborniki Slaskie', 2024, 2, 'secondary', 'offer', 9950],
-  ['oborniki-slaskie', 'Oborniki Slaskie', 2024, 3, 'secondary', 'offer', 10050],
-  ['oborniki-slaskie', 'Oborniki Slaskie', 2024, 4, 'secondary', 'offer', 10120],
-  ['oborniki-slaskie', 'Oborniki Slaskie', 2025, 1, 'secondary', 'offer', 10170.0],
-
-  ['oborniki-slaskie', 'Oborniki Slaskie', 2024, 4, 'secondary', 'transaction', 9700],
-  ['oborniki-slaskie', 'Oborniki Slaskie', 2025, 1, 'secondary', 'transaction', 9850],
-
-  ['oborniki-slaskie', 'Oborniki Slaskie', 2024, 4, 'primary', 'transaction', 10500],
-  ['oborniki-slaskie', 'Oborniki Slaskie', 2025, 1, 'primary', 'transaction', 10800]
 ];
 
 function getAverageNegotiationPercentages(records) {

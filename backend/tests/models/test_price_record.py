@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.models.price_record import PriceRecord
+from app.models.price_record import Market, PriceRecord, PriceType
 
 
 @pytest.mark.parametrize("price", [0, -1, float("inf"), float("nan")])
@@ -28,3 +28,7 @@ def test_price_record_accepts_years_after_2030() -> None:
     )
 
     assert record.year == 2031
+    assert record.market is Market.SECONDARY
+    assert record.price_type is PriceType.TRANSACTION
+    assert not isinstance(record.market, str)
+    assert not isinstance(record.price_type, str)

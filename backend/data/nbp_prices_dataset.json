@@ -3895,14 +3895,6 @@
       "market": "primary",
       "price_type": "transaction",
       "price_per_sqm": 10000.0
-    },
-    {
-      "city": "Oborniki Śląskie",
-      "year": 2025,
-      "quarter": 1,
-      "market": "secondary",
-      "price_type": "offer",
-      "price_per_sqm": 10170.0
     }
   ]
 }
